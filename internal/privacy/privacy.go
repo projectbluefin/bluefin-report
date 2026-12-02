@@ -360,56 +360,59 @@ func (r *redactor) addresses(s string) string {
 		}
 		start, end := offset+match[0], offset+match[1]
 		offset = end
-		tok := s[start:end]
-		candidate := tok
-		ip := net.ParseIP(candidate)
-		if ip == nil {
-			// Keep meaningful IPv6 compression before trying colon punctuation.
-			candidate = strings.Trim(tok, ".")
-			ip = net.ParseIP(candidate)
-		}
-		if ip == nil {
-			candidate = strings.Trim(tok, ".:")
-			ip = net.ParseIP(candidate)
-		}
-		if ip == nil {
-			// Bare IPv4 endpoints need their port split off, not trimmed away.
-			// Unbracketed IPv6 is parsed above as a complete address.
-			if host, _, err := net.SplitHostPort(candidate); err == nil {
-				ip = net.ParseIP(host)
-				if ip != nil && ip.To4() != nil {
-					candidate = host
-				} else {
-					ip = nil
+		for start < end {
+			candidate, ip := parseAddress(s[start:end])
+			if ip != nil {
+				at := start + strings.Index(s[start:end], candidate)
+				// A hex-looking fragment inside a word is diagnostic text, not an IP:
+				// std::string, core::panicking, and Unicode identifiers must survive.
+				// Check around the parsed address so separators like "ip:" still count.
+				before, _ := utf8.DecodeLastRuneInString(s[:at])
+				after, _ := utf8.DecodeRuneInString(s[at+len(candidate):])
+				if !ipWord(before) && !ipWord(after) {
+					replacement, rule := "[ipv6]", "IPv6 address"
+					if ip.To4() != nil {
+						replacement, rule = "[ipv4]", "IPv4 address"
+					}
+					r.removed[rule]++
+					out.WriteString(s[written:at])
+					out.WriteString(replacement)
+					written = at + len(candidate)
+					offset = written // another address may follow in the same token
+					break
 				}
 			}
+			// The token may start with the end of a label ("de:" of "node:"), so retry
+			// after its colon. "::" separates namespaces (core::f32::), not a label.
+			_, rest, ok := strings.Cut(s[start:end], ":")
+			if !ok || strings.HasPrefix(rest, ":") {
+				break // versions, times, unit names
+			}
+			start = end - len(rest)
 		}
-		if ip == nil {
-			continue // versions, times, unit names
-		}
-		replacement, rule := "[ipv6]", "IPv6 address"
-		if ip.To4() != nil {
-			replacement, rule = "[ipv4]", "IPv4 address"
-		}
-		at := start + strings.Index(tok, candidate)
-		// A hex-looking fragment inside a word is diagnostic text, not an IP:
-		// std::string, core::panicking, and Unicode identifiers must survive.
-		// Check around the parsed address so separators like "ip:" still count.
-		before, _ := utf8.DecodeLastRuneInString(s[:at])
-		after, _ := utf8.DecodeRuneInString(s[at+len(candidate):])
-		if ipWord(before) || ipWord(after) {
-			continue
-		}
-		r.removed[rule]++
-		out.WriteString(s[written:at])
-		out.WriteString(replacement)
-		written = at + len(candidate)
 	}
 	if written == 0 {
 		return s
 	}
 	out.WriteString(s[written:])
 	return out.String()
+}
+
+// parseAddress returns the address in tok and its exact text, or a nil IP.
+func parseAddress(tok string) (string, net.IP) {
+	// Keep meaningful IPv6 compression before trying colon punctuation.
+	for _, candidate := range []string{tok, strings.Trim(tok, "."), strings.Trim(tok, ".:")} {
+		if ip := net.ParseIP(candidate); ip != nil {
+			return candidate, ip
+		}
+	}
+	// Bare IPv4 may be followed by a port, a port mapping, or another address.
+	// Unbracketed IPv6 is parsed above as a complete address.
+	host, _, _ := strings.Cut(strings.Trim(tok, ".:"), ":")
+	if ip := net.ParseIP(host); ip != nil {
+		return host, ip
+	}
+	return "", nil
 }
 
 func ipWord(r rune) bool {

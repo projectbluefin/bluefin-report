@@ -283,7 +283,14 @@ func TestBuildRedactsCompressedIPv6AndKeepsDiagnostics(t *testing.T) {
 		{"IPv4 after label", "ip:192.0.2.128", "ip:[ipv4]", "IPv4 address"},
 		{"IPv6 after label", "host:fe80::1", "host:[ipv6]", "IPv6 address"},
 		{"IPv4 port after label", "ip:192.0.2.128:443", "ip:[ipv4]:443", "IPv4 address"},
+		{"IPv4 after hex-ending label", "node:192.0.2.128", "node:[ipv4]", "IPv4 address"},
+		{"IPv4 port after hex-ending label", "source:192.0.2.128:443", "source:[ipv4]:443", "IPv4 address"},
+		{"IPv4 after hex label", "face:192.0.2.128", "face:[ipv4]", "IPv4 address"},
+		{"IPv4 after digit-ending label", "eth0:192.0.2.128", "eth0:[ipv4]", "IPv4 address"},
+		{"IPv6 after hex-ending label", "iface:2001:db8::7", "iface:[ipv6]", "IPv6 address"},
+		{"full IPv6 after hex-ending label", "node:2001:db8:85a3:1:2:8a2e:370:7334", "node:[ipv6]", "IPv6 address"},
 		{"version", "7.2.11-ogc4", "7.2.11-ogc4", ""},
+		{"Rust numeric namespace", "core::f32::<impl f32>", "core::f32::<impl f32>", ""},
 		{"time", "00:37:42", "00:37:42", ""},
 		{"C++ string", "std::string", "std::string", ""},
 		{"Rust panic", "core::panicking", "core::panicking", ""},
@@ -373,6 +380,32 @@ func TestBuildRedactsMixedAddressesAndPreservesBacktrace(t *testing.T) {
 	}
 	if len(p.Removed) != 2 || p.Removed["IPv4 address"] != 6 || p.Removed["IPv6 address"] != 3 {
 		t.Errorf("Removed = %v, want IPv4 address: 6, IPv6 address: 3", p.Removed)
+	}
+}
+
+func TestAddressesRedactsEveryAddressInAToken(t *testing.T) {
+	for _, tt := range []struct {
+		input, want string
+		ipv4, ipv6  int
+	}{
+		{"192.0.2.1:192.0.2.2", "[ipv4]:[ipv4]", 2, 0},
+		{"192.0.2.1:192.0.2.2:192.0.2.3", "[ipv4]:[ipv4]:[ipv4]", 3, 0},
+		{"192.0.2.1:443:192.0.2.2:80", "[ipv4]:443:[ipv4]:80", 2, 0},
+		{"192.0.2.7:8080:80", "[ipv4]:8080:80", 1, 0},
+		{"ip:192.0.2.7:8080:80", "ip:[ipv4]:8080:80", 1, 0},
+		{"node:192.0.2.7:8080:80", "node:[ipv4]:8080:80", 1, 0},
+		{"192.0.2.1:2001:db8::7", "[ipv4]:[ipv6]", 1, 1},
+		{"x192.0.2.7:8080:80", "x192.0.2.7:8080:80", 0, 0},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			r := redactor{removed: map[string]int{}}
+			if got := r.addresses(tt.input); got != tt.want {
+				t.Errorf("addresses = %q, want %q", got, tt.want)
+			}
+			if r.removed["IPv4 address"] != tt.ipv4 || r.removed["IPv6 address"] != tt.ipv6 {
+				t.Errorf("removed = %v, want IPv4 address: %d, IPv6 address: %d", r.removed, tt.ipv4, tt.ipv6)
+			}
+		})
 	}
 }
 
