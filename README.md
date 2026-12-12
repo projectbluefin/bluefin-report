@@ -26,6 +26,23 @@ refresh this gallery. The checked-in gallery updates when that PR is merged.
 brew install --cask projectbluefin/tap/bluefin-report
 ```
 
+## Verifying a release
+
+Each published archive and `checksums.txt` carries a GitHub build-provenance
+attestation that ties the download to this repository's release workflow. A
+checksum file travels with the release, so it cannot by itself tell a real
+archive from a swapped one; verify the attestation instead:
+
+```console
+gh attestation verify bluefin-report_<tag>_linux_amd64.tar.gz \
+  -R projectbluefin/bluefin-report \
+  --signer-workflow projectbluefin/bluefin-report/.github/workflows/release.yml
+```
+
+Use the tag and architecture you downloaded (`amd64` or `arm64`). The command
+fails unless the file's digest was recorded by a run of that workflow; it needs
+a `gh` release that includes `gh attestation verify` (2.49 or newer).
+
 ## Usage
 
 ```bash
