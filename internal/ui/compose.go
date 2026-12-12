@@ -121,7 +121,10 @@ func (u *ui) buildCompose() {
 
 	u.newOnly = []*gtk.Widget{&u.title.Widget, &u.queue.Widget, &u.area.Widget, &stepsGroup.Widget}
 	tv2 := u.toolbar(nil, scrolled(&g.Widget, &dg.Widget, &stepsGroup.Widget, &og.Widget, &xg.Widget))
-	tv2.AddBottomBar(&u.reviewBtn.Widget) // like Review's Publish: always visible, never scrolled away
+	composeFooter := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	composeFooter.Append(u.publishStatus())
+	composeFooter.Append(&u.reviewBtn.Widget)
+	tv2.AddBottomBar(&composeFooter.Widget) // actions stay visible while the form scrolls
 	u.composePage = adw.NewNavigationPage(&tv2.Widget, i18n.G("New Issue"))
 	u.composePage.SetTag("compose")
 	u.nav.Add(u.composePage)
@@ -325,13 +328,19 @@ func (u *ui) buildReview() {
 	btns.SetMarginBottom(6)
 
 	tv := u.toolbar(nil, scrolled(&sw.Widget, &stack.Widget, &cg.Widget))
-	tv.AddBottomBar(&btns.Widget)
+	reviewFooter := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	reviewFooter.Append(u.publishStatus())
+	reviewFooter.Append(&btns.Widget)
+	tv.AddBottomBar(&reviewFooter.Widget)
 	p := adw.NewNavigationPage(&tv.Widget, i18n.G("Review"))
 	p.SetTag("review")
 	u.nav.Add(p)
 }
 
 func (u *ui) syncPublish() {
+	for _, status := range u.publishIndicators {
+		status.SetVisible(u.publishing)
+	}
 	if u.publishBtn == nil {
 		return // notify fires while the page is still being built
 	}
@@ -340,6 +349,20 @@ func (u *ui) syncPublish() {
 	if u.discardAct != nil {
 		u.discardAct.SetEnabled(!u.publishing) // greys out every Discard button
 	}
+}
+
+// publishStatus adds an inline progress indicator to a page involved in sending a report.
+func (u *ui) publishStatus() *gtk.Widget {
+	row := gtk.NewBox(gtk.OrientationHorizontalValue, 8)
+	row.SetHalign(gtk.AlignCenterValue)
+	spinner := adw.NewSpinner()
+	spinner.SetSizeRequest(16, 16)
+	row.Append(&spinner.Widget)
+	label := gtk.NewLabel(i18n.G("Submitting to GitHub…"))
+	row.Append(&label.Widget)
+	row.SetVisible(u.publishing)
+	u.publishIndicators = append(u.publishIndicators, &row.Widget)
+	return &row.Widget
 }
 
 func bufText(b *gtk.TextBuffer) string {
