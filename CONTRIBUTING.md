@@ -29,9 +29,12 @@ since the latest reachable stable tag, including historical `v` tags.
 The release must pass lint, the full race-test suite, desktop metadata validation,
 release-planning tests, and live screenshot capture before any tag is pushed.
 GoReleaser publishes both Linux architectures, checksums, and the captured images
-with their source/binary/fixture provenance. The same workflow publishes directly
-after creating its tag: it does not depend on a second workflow being triggered
-by a `GITHUB_TOKEN` tag push.
+with their source/binary/fixture provenance. The archives and `checksums.txt`
+are also covered by a keyless build-provenance attestation, so anyone can check a
+download against the release workflow with `gh attestation verify` before using
+it — see [Verifying a release](README.md#verifying-a-release). The same workflow
+publishes directly after creating its tag: it does not depend on a second
+workflow being triggered by a `GITHUB_TOKEN` tag push.
 
 If a run allocates a tag but fails before publication, the next scheduled or
 manual publishing run can reuse that numeric tag only at the exact same source

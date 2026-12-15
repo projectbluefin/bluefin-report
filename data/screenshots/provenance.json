@@ -1,6 +1,6 @@
 {
-  "source_commit": "938872a9236c1b81a23c9bc9ea41a12ae2648c49",
-  "binary_sha256": "b59a02f40f3cfe92c92142c15add4ca90b8bb06d306f0445b983ee7473730bf3",
+  "source_commit": "a64ca130ea178a2fee3d221ed9f9c72053839ca9",
+  "binary_sha256": "2584e75c4956d2ecd56571a252a4a890ad4296164a1e2b5ff499e285ef0ede7d",
   "collector_sha256": "ddbe5bd5cf64a9a9e165319461d45158534fc732b966049a9a52bc8e4b4a93af",
   "telemetry": "Repository fixtures only (systemd-report telemetry and hardware/image identity); not host data. Application ran with --dry-run.",
   "viewport": {
@@ -22,7 +22,7 @@
   },
   "screenshots": {
     "screenshot-overview.png": "7250fc0f64a5949227261abcffc1601f35796c53a0a021f7e1fc1ad005ab9ad6",
-    "screenshot-metrics.png": "a69734158e23642c16dad2b82ece8b40e087827e68e5848761eb351d4eb19930",
+    "screenshot-metrics.png": "959c7994181a2d0601e1b3142992f5ea95d6a255b3f371b4f6913f5ef63012d8",
     "screenshot-review.png": "d114828226729c2ca0ef6d2e5360cb5155b0986a76596c7f5c4adafeb12627b8"
   }
 }

@@ -86,7 +86,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
       - name: Install desktop validation and runtime libraries
         run: sudo apt-get update && sudo apt-get install -y desktop-file-utils appstream libgtk-4-dev libadwaita-1-dev
       - name: Lint, test, validate data and release selection
@@ -173,7 +173,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: false
       - name: Install gettext and metainfo translation rules
         run: sudo apt-get update && sudo apt-get install -y gettext appstream
@@ -181,7 +181,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: "v2.20.4"
+          version: "v2.20.6"
           args: release --snapshot --clean
         env:
           GORELEASER_CURRENT_TAG: ${{ needs.plan.outputs.tag }}
@@ -208,6 +208,11 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      # Keyless build-provenance attestation for the published archives, so a
+      # download can be checked against this workflow instead of trusting the
+      # release page (checksums.txt alone proves nothing: it can be replaced too).
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout immutable event source without credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -227,7 +232,7 @@ jobs:
       - name: Set up Go without caches
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           # No caches from earlier jobs in the write-capable release build.
           cache: false
       - name: Install gettext and metainfo translation rules
@@ -253,11 +258,17 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: "v2.20.4"
+          version: "v2.20.6"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ needs.plan.outputs.tag }}
+      - name: Attest release archives
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/checksums.txt
       - name: Attach the exact gated screenshots to the same release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

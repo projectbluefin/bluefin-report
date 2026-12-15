@@ -264,7 +264,11 @@ func (u *ui) buildDrafts() {
 	u.draftsStack = gtk.NewStack()
 	u.draftsStack.AddNamed(scrolled(&g.Widget), "list")
 	u.draftsStack.AddNamed(&empty.Widget, "empty")
-	u.nav.Add(u.page(i18n.G("Drafts"), "drafts", nil, &u.draftsStack.Widget))
+	tv := u.toolbar(nil, &u.draftsStack.Widget)
+	tv.AddBottomBar(u.publishStatus())
+	draftsPage := adw.NewNavigationPage(&tv.Widget, i18n.G("Drafts"))
+	draftsPage.SetTag("drafts")
+	u.nav.Add(draftsPage)
 
 	// Discard is undoable: the draft leaves the list at once and its files go
 	// only when the toast is dismissed without Undo (or the window closes).

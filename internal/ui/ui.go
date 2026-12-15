@@ -145,20 +145,21 @@ type ui struct {
 	descView    *gtk.TextView
 
 	// review
-	payload       privacy.Payload
-	reportID      string
-	draftID       string // the Unfinished draft this Compose form was saved to or restored from
-	detachedDraft string // draftID before its discard, restored if the discard is undone
-	publishing    bool
-	issueText     *gtk.TextBuffer
-	settingText   bool
-	attachText    *gtk.TextBuffer
-	removed       *gtk.ListBox
-	consentIssue  *adw.SwitchRow
-	consentReport *adw.SwitchRow
-	publishBtn    *gtk.Button
-	saveDialog    *gtk.FileDialog
-	consentGroup  *adw.PreferencesGroup
+	payload           privacy.Payload
+	reportID          string
+	draftID           string // the Unfinished draft this Compose form was saved to or restored from
+	detachedDraft     string // draftID before its discard, restored if the discard is undone
+	publishing        bool
+	issueText         *gtk.TextBuffer
+	settingText       bool
+	attachText        *gtk.TextBuffer
+	removed           *gtk.ListBox
+	consentIssue      *adw.SwitchRow
+	consentReport     *adw.SwitchRow
+	publishBtn        *gtk.Button
+	publishIndicators []*gtk.Widget
+	saveDialog        *gtk.FileDialog
+	consentGroup      *adw.PreferencesGroup
 
 	// done
 	donePage *adw.StatusPage

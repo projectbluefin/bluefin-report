@@ -394,6 +394,9 @@ func (u *ui) syncHealth() {
 		add(f, i18n.G("Failed unit"), "dialog-error-symbolic")
 	}
 	for _, w := range u.sum.Unreachable {
+		if journalPermissionDenied(w) {
+			continue // shown below as a note, not a fault
+		}
 		add(w, i18n.G("Source unreachable"), "network-offline-symbolic")
 	}
 	for _, w := range u.sum.Warnings {
@@ -401,11 +404,35 @@ func (u *ui) syncHealth() {
 			add(w, i18n.G("Warning"), "dialog-warning-symbolic")
 		}
 	}
-	problem := len(u.sum.FailedUnits)+len(u.sum.Warnings) > 0
+	problem := problemCount(u.sum) > 0
+	if slices.ContainsFunc(u.sum.Unreachable, journalPermissionDenied) {
+		add(i18n.G("Journal is private to normal users"),
+			i18n.G("This is expected: only administrators can read the system journal directly. The optional diagnostics sections read it another way, so nothing is wrong"),
+			"dialog-information-symbolic")
+	}
 	u.helpGroup.SetVisible(problem)
 	if !problem {
 		add(i18n.G("No problems found"), i18n.G("No failed units or warnings"), "object-select-symbolic")
 	}
+}
+
+// journalPermissionDenied reports whether a warning is the Journal source
+// refusing a normal user. Its socket belongs to root:systemd-journal and the
+// app never escalates, so this is expected and not a fault to fix.
+func journalPermissionDenied(w string) bool {
+	return strings.Contains(w, "io.systemd.Journal") && strings.Contains(w, "Permission denied")
+}
+
+// problemCount counts what the Overview should present as a problem: failed
+// units and warnings, minus the expected Journal permission refusal.
+func problemCount(sum snapshot.Summary) int {
+	n := len(sum.FailedUnits)
+	for _, w := range sum.Warnings {
+		if !journalPermissionDenied(w) {
+			n++
+		}
+	}
+	return n
 }
 
 // loadMetricDescriptions fetches the family descriptions for both scopes the
