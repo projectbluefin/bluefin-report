@@ -22,6 +22,7 @@ build:
 # -race needs cgo.
 test:
 	CGO_ENABLED=1 go test -race ./...
+	$(PYTHON) -m unittest discover -s scripts -p '*_test.py'
 
 run: build
 	./$(BUILD_DIR)/bluefin-report --dry-run
