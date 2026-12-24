@@ -120,7 +120,7 @@ When Overview shows a problem, Get Help Fixing This copies a short summary
 ## Development
 
 ```bash
-make test           # go test -race ./...
+make test           # go test -race ./... + the Python tests in scripts/
 make run            # build and run with --dry-run
 make lint           # gofmt + go vet + go mod tidy -diff
 make validate-data  # desktop-file-validate (+ appstreamcli if present)
