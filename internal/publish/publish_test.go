@@ -459,6 +459,30 @@ func TestNotSignedIn(t *testing.T) {
 	}
 }
 
+// gh exits 1 when any saved account has a problem unless the check names one, so a stale
+// login elsewhere must not look like being signed out.
+func TestSignInCheckIgnoresOtherAccounts(t *testing.T) {
+	f, dir := newFake(), t.TempDir()
+	gh := func(ctx context.Context, in []byte, args ...string) ([]byte, []byte, error) {
+		if args[0] == "auth" && !(slices.Contains(args, "--active") && strings.Contains(strings.Join(args, " "), "--hostname github.com")) {
+			return nil, []byte("X Failed to log in to ghe.example.com"), errors.New("exit 1")
+		}
+		return f.exec(ctx, in, args...)
+	}
+	f.fail["issue create"] = true
+	if _, err := Submit(context.Background(), gh, dir, draft); err == nil || errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("Submit: %v", err)
+	}
+	p, _ := Pending(dir)
+	if len(p) != 1 {
+		t.Fatalf("pending drafts: %v", p)
+	}
+	f.fail["issue create"] = false
+	if _, err := Resume(context.Background(), gh, dir, p[0].ReportID); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+}
+
 func TestResumeNotSignedIn(t *testing.T) {
 	f, dir := newFake(), t.TempDir()
 	f.fail["issue create"] = true

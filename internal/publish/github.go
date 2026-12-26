@@ -84,6 +84,15 @@ func SignIn(ctx context.Context, gh StreamExec, onCode func(code, url string)) e
 	return err
 }
 
+// signedIn checks only the account that publishes. Unscoped, gh fails when any saved account
+// on any host has a problem, and SignIn, which signs in to github.com, could never clear that.
+func signedIn(ctx context.Context, gh Exec) error {
+	if _, _, err := gh(ctx, nil, "auth", "status", "--active", "--hostname", "github.com"); err != nil {
+		return ErrNotSignedIn
+	}
+	return nil
+}
+
 func authenticatedAccount(ctx context.Context, gh Exec) (string, error) {
 	out, _, err := gh(ctx, nil, "api", "user", "--jq", ".login")
 	if err != nil {

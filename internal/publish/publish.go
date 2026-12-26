@@ -225,8 +225,8 @@ func Submit(ctx context.Context, gh Exec, stateDir string, d Draft) (Result, err
 		}
 		return Resume(ctx, gh, stateDir, d.ReportID)
 	}
-	if _, _, err := gh(ctx, nil, "auth", "status"); err != nil {
-		return Result{}, ErrNotSignedIn
+	if err := signedIn(ctx, gh); err != nil {
+		return Result{}, err
 	}
 	// Persist the authenticated identity before the first write so an uncertain write can later
 	// be resolved only under the account that started it; a switch to another account must not be
@@ -281,8 +281,8 @@ func Resume(ctx context.Context, gh Exec, stateDir, reportID string) (Result, er
 	if err := validateDraft(s.Draft); err != nil {
 		return Result{}, err
 	}
-	if _, _, err := gh(ctx, nil, "auth", "status"); err != nil {
-		return Result{}, ErrNotSignedIn
+	if err := signedIn(ctx, gh); err != nil {
+		return Result{}, err
 	}
 	// Interrupted writes, and drafts from older versions that hold no issue yet, are resolved by lookup.
 	if s.Stage == Uncertain || s.Stage == GistPending || (s.Stage != Reviewed && s.IssueURL == "") {
