@@ -511,6 +511,58 @@ func TestBuildMasksVirtualInterfaces(t *testing.T) {
 	}
 }
 
+// systemd names USB/MAC adapters after their hardware address and BlueZ puts it in
+// object paths without colons. Names that hold no address are diagnostics and stay.
+func TestBuildRedactsMACInDeviceNames(t *testing.T) {
+	networkLog := "device (wlx02005e102030): state change, /org/bluez/hci0/dev_02_00_5E_10_20_30/sep1, 02:00:5e:10:20:30"
+	unchanged := "enp0s20f0u1 wlp1s0 wwp0s20f0u1 enx02005e1020 enx02005e102030ff xenx02005e102030 dev_02_00 dev_02_00_5E_10_20_30_40 mydev_02_00_5E_10_20_30"
+	s := snapshot.Snapshot{System: snapshot.Report{Metrics: []snapshot.Metric{
+		metric("io.systemd.Basic.Hostname", "", "orca-desk"),
+		metric("io.systemd.Network.OperationalState", "enx02005e102030", "routable"),
+		metric("io.systemd.Network.OperationalState", "wwx02005E102030", "routable"),
+		metric("io.systemd.Network.OperationalState", "enp0s20f0u1", "routable"),
+		metric("io.systemd.Network.OperationalState", "wlp1s0", "routable"),
+		metric("io.systemd.Manager.UnitActiveState", "sys-subsystem-net-devices-enx02005e102030.device", "failed"),
+		{Name: "io.systemd.Journal.HighPriorityMessage", Object: "bluetoothd", Value: json.RawMessage(`{"MESSAGE": "connected /org/bluez/hci0/dev_02_00_5E_10_20_30"}`)},
+	}}}
+	p, err := Build(s, Options{Extras: map[string]string{"networkLog": networkLog, "bootErrors": unchanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ System snapshot.Report }
+	if err := json.Unmarshal(p.JSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	wantObjects := []string{"[mac]", "[mac]", "enp0s20f0u1", "wlp1s0", "sys-subsystem-net-devices-[mac].device", "bluetoothd"}
+	if len(doc.System.Metrics) != len(wantObjects) {
+		t.Fatalf("got %d metrics, want %d", len(doc.System.Metrics), len(wantObjects))
+	}
+	for i, want := range wantObjects {
+		if got := doc.System.Metrics[i].Object; got != want {
+			t.Errorf("metrics[%d].Object = %q, want %q", i, got, want)
+		}
+	}
+	var entry map[string]string
+	if err := json.Unmarshal(doc.System.Metrics[5].Value, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := entry["MESSAGE"], "connected /org/bluez/hci0/[mac]"; got != want {
+		t.Errorf("journal MESSAGE = %q, want %q", got, want)
+	}
+	if want := []string{"system: sys-subsystem-net-devices-[mac].device"}; !slices.Equal(p.Summary.FailedUnits, want) {
+		t.Errorf("Summary.FailedUnits = %q, want %q", p.Summary.FailedUnits, want)
+	}
+	if got, want := p.Extras["networkLog"], "device ([mac]): state change, /org/bluez/hci0/[mac]/sep1, [mac]"; got != want {
+		t.Errorf("networkLog = %q, want %q", got, want)
+	}
+	if got := p.Extras["bootErrors"]; got != unchanged {
+		t.Errorf("bootErrors = %q, want %q", got, unchanged)
+	}
+	if p.Removed["MAC address"] != 8 {
+		t.Errorf("Removed = %v, want MAC address: 8", p.Removed)
+	}
+}
+
 func TestExtrasAreRedacted(t *testing.T) {
 	journal := "Oct 31 10:00:01 orca-desk systemd[1]: jorge-backup failed for jorge from 10.0.0.5\n" +
 		"Oct 31 10:00:02 orca-desk kernel: eth0 3c:22:fb:01:aa:9e unit app-orca\\x2ddesk.scope /home/jorge/x"

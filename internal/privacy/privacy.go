@@ -78,7 +78,9 @@ var droppedPrefix = []string{
 }
 
 var (
-	reMAC    = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b`)
+	// Besides the colon form: systemd predictable USB/MAC interface names
+	// (enx02005e102030, wlx..., wwx...) and BlueZ object paths (dev_02_00_5E_10_20_30).
+	reMAC    = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|(?:en|wl|ww)x[0-9a-f]{12}|dev(?:_[0-9a-f]{2}){6})\b`)
 	reIPish  = regexp.MustCompile(`[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*`)
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	reHome   = regexp.MustCompile(`(?:/var)?/home/[^/\s"]+`)
