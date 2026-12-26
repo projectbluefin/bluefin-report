@@ -511,6 +511,37 @@ func TestBuildMasksVirtualInterfaces(t *testing.T) {
 	}
 }
 
+// systemd names USB adapters after their MAC and BlueZ puts it in object paths, so the
+// address has no colons there. Names that hold no address are diagnostics and stay.
+func TestBuildRedactsMACInDeviceNames(t *testing.T) {
+	log := "device (wlx02005e102030): state change, /org/bluez/hci0/dev_02_00_5E_10_20_30/sep1, enp0s20f0u1 wlp1s0 enx02005e1020 dev_02_00"
+	s := snapshot.Snapshot{System: snapshot.Report{Metrics: []snapshot.Metric{
+		metric("io.systemd.Basic.Hostname", "", "orca-desk"),
+		metric("io.systemd.Network.OperationalState", "enx02005e102030", "routable"),
+		metric("io.systemd.Manager.UnitActiveState", "sys-subsystem-net-devices-enx02005e102030.device", "active"),
+	}}}
+	p, err := Build(s, Options{Extras: map[string]string{"networkLog": log}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ System snapshot.Report }
+	if err := json.Unmarshal(p.JSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"[mac]", "sys-subsystem-net-devices-[mac].device"} {
+		if got := doc.System.Metrics[i].Object; got != want {
+			t.Errorf("object = %q, want %q", got, want)
+		}
+	}
+	want := "device ([mac]): state change, /org/bluez/hci0/[mac]/sep1, enp0s20f0u1 wlp1s0 enx02005e1020 dev_02_00"
+	if got := p.Extras["networkLog"]; got != want {
+		t.Errorf("networkLog = %q, want %q", got, want)
+	}
+	if p.Removed["MAC address"] != 4 {
+		t.Errorf("Removed = %v", p.Removed)
+	}
+}
+
 func TestExtrasAreRedacted(t *testing.T) {
 	journal := "Oct 31 10:00:01 orca-desk systemd[1]: jorge-backup failed for jorge from 10.0.0.5\n" +
 		"Oct 31 10:00:02 orca-desk kernel: eth0 3c:22:fb:01:aa:9e unit app-orca\\x2ddesk.scope /home/jorge/x"
