@@ -81,7 +81,11 @@ var (
 	// Besides the colon form: systemd predictable USB/MAC interface names
 	// (enx02005e102030, wlx..., wwx...) and BlueZ object paths (dev_02_00_5E_10_20_30).
 	// PipeWire audio names use the same underscore form after bluez_card. or bluez_output.
-	reMAC    = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|(?:en|wl|ww)x[0-9a-f]{12}|dev(?:_[0-9a-f]{2}){6}|bluez_[a-z_]+\.[0-9a-f]{2}(?:_[0-9a-f]{2}){5})\b`)
+	reMAC = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|(?:en|wl|ww)x[0-9a-f]{12}|dev(?:_[0-9a-f]{2}){6}|bluez_[a-z_]+\.[0-9a-f]{2}(?:_[0-9a-f]{2}){5})\b`)
+	// udev by-id links embed disk and serial device serial numbers and WWNs in both
+	// paths (/dev/disk/by-id/..., /dev/serial/by-id/...) and systemd device unit
+	// names (dev-disk-by\x2did-....device).
+	reByID   = regexp.MustCompile(`\b(?:by-id/|by\\{1,2}x2did-)[^\s"'` + "`" + `()\[\]{}<>,;/]+`)
 	reIPish  = regexp.MustCompile(`[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*`)
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	reHome   = regexp.MustCompile(`(?:/var)?/home/[^/\s"]+`)
@@ -323,6 +327,7 @@ func (r *redactor) scrub(s string, emails bool) string {
 	if s == "" {
 		return s
 	}
+	s = r.byID(s) // before MAC/IP/email: a by-id name may contain hex, colons, or dots
 	if emails {
 		s = reEmail.ReplaceAllStringFunc(s, func(tok string) string {
 			if reUnit.MatchString(tok) { // getty@tty1.service is a template unit, not an address
@@ -339,6 +344,35 @@ func (r *redactor) scrub(s string, emails bool) string {
 		s = r.replace(re, s, r.names[i], "["+r.names[i]+"]")
 	}
 	return s
+}
+
+// byID replaces everything after by-id/ or its systemd-escaped form by\x2did-
+// with [serial], keeping any systemd unit suffix (such as .device) and trailing
+// sentence punctuation.
+func (r *redactor) byID(s string) string {
+	return reByID.ReplaceAllStringFunc(s, func(tok string) string {
+		var prefix string
+		switch {
+		case strings.HasPrefix(tok, "by-id/"):
+			prefix = "by-id/"
+		case strings.HasPrefix(tok, `by\\x2did-`):
+			prefix = `by\\x2did-`
+		default:
+			prefix = `by\x2did-`
+		}
+		raw := tok[len(prefix):]
+		body := strings.TrimRight(raw, ".:")
+		trail := raw[len(body):]
+		suffix := ""
+		if prefix != "by-id/" {
+			suffix = reUnit.FindString(body)
+		}
+		if len(body) == len(suffix) {
+			return tok
+		}
+		r.removed["hardware serial"]++
+		return prefix + "[serial]" + suffix + trail
+	})
 }
 
 // texts scrubs a copy of each string, leaving the input slice untouched.

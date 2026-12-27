@@ -647,3 +647,91 @@ func TestBuildRedactsBluetoothAudioNames(t *testing.T) {
 		t.Errorf("Removed = %v, want MAC address: 3", p.Removed)
 	}
 }
+
+// udev by-id links embed disk and serial device serial numbers and WWNs in both
+// /dev/*/by-id/... paths and systemd device unit names. by-path, by-uuid,
+// by-partuuid, and plain device names are diagnostics and must stay unchanged.
+func TestBuildRedactsByIDSerials(t *testing.T) {
+	bootErrors := "/dev/disk/by-id/nvme-ExampleDisk_1TB_S4EXAMPLE0001-part1: I/O error on '/dev/disk/by-id/ata-EXAMPLE_SSD_500GB_S3EXAMPLE02' (/dev/disk/by-id/wwn-0x5000000000000001).\n" +
+		"/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0 /dev/disk/by-id/usb-SanDisk_Ultra_0123456789ABCDEF-0:0: offline\n" +
+		`/dev/disk/by-id/iscsi-iqn.2020-01.com.example:192.0.2.10-lun-0 /dev/disk/by-id/usb-Adapter_02:00:5e:10:20:30 {"unit":"dev-disk-by\\x2did-nvme\\x2dExampleDisk_1TB_S4EXAMPLE0001.device"}`
+	unchanged := "/dev/disk/by-path/pci-0000:01:00.0-nvme-1 /dev/disk/by-uuid/12345678-1234-1234-1234-123456789abc " +
+		"/dev/disk/by-partuuid/12345678-1234-1234-1234-123456789abc /dev/nvme0n1p3 " +
+		"/dev/disk/by-id/ /dev/disk/by-id/... dev-disk-by\\x2did-.device standby-id/keep nearby\\x2did-keep.device"
+	s := snapshot.Snapshot{System: snapshot.Report{Metrics: []snapshot.Metric{
+		metric("io.systemd.Basic.Hostname", "", "orca-desk"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2did-nvme\x2dExampleDisk_1TB_S4EXAMPLE0001.device`, "failed"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2did-ata\x2dEXAMPLE_SSD_500GB_S3EXAMPLE02.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2did-wwn\x2d0x5000000000000001.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2did-nvme\x2deui.0025385c11000001.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-serial-by\x2did-usb\x2dFTDI_FT232R_USB_UART_A50285BI\x2dif00\x2dport0.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `systemd-fsck@dev-disk-by\x2did-nvme\x2dExampleDisk_1TB_S4EXAMPLE0001\x2dpart2.service`, "failed"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2dpath-pci\x2d0000:01:00.0\x2dnvme\x2d1.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2duuid-12345678\x2d1234\x2d1234\x2d1234\x2d123456789abc.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", `dev-disk-by\x2dpartuuid-12345678\x2d1234\x2d1234\x2d1234\x2d123456789abc.device`, "active"),
+		metric("io.systemd.Manager.UnitActiveState", "dev-nvme0n1p3.device", "active"),
+		{Name: "io.systemd.Journal.HighPriorityMessage", Object: "systemd", Value: json.RawMessage(`{"MESSAGE": "Timed out waiting for device dev-disk-by\\x2did-nvme\\x2dExampleDisk_1TB_S4EXAMPLE0001.device. Job dev-disk-by\\x2did-ata\\x2dEXAMPLE_SSD_500GB_S3EXAMPLE02.device/start failed"}`)},
+	}}}
+	p, err := Build(s, Options{Extras: map[string]string{"bootErrors": bootErrors, "previousBoot": unchanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ System snapshot.Report }
+	if err := json.Unmarshal(p.JSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	wantObjects := []string{
+		`dev-disk-by\x2did-[serial].device`,
+		`dev-disk-by\x2did-[serial].device`,
+		`dev-disk-by\x2did-[serial].device`,
+		`dev-disk-by\x2did-[serial].device`,
+		`dev-serial-by\x2did-[serial].device`,
+		`systemd-fsck@dev-disk-by\x2did-[serial].service`,
+		`dev-disk-by\x2dpath-pci\x2d0000:01:00.0\x2dnvme\x2d1.device`,
+		`dev-disk-by\x2duuid-12345678\x2d1234\x2d1234\x2d1234\x2d123456789abc.device`,
+		`dev-disk-by\x2dpartuuid-12345678\x2d1234\x2d1234\x2d1234\x2d123456789abc.device`,
+		"dev-nvme0n1p3.device",
+		"systemd",
+	}
+	if len(doc.System.Metrics) != len(wantObjects) {
+		t.Fatalf("got %d metrics, want %d", len(doc.System.Metrics), len(wantObjects))
+	}
+	for i, want := range wantObjects {
+		if got := doc.System.Metrics[i].Object; got != want {
+			t.Errorf("metrics[%d].Object = %q, want %q", i, got, want)
+		}
+	}
+	var entry map[string]string
+	if err := json.Unmarshal(doc.System.Metrics[10].Value, &entry); err != nil {
+		t.Fatal(err)
+	}
+	wantMsg := `Timed out waiting for device dev-disk-by\x2did-[serial].device. Job dev-disk-by\x2did-[serial].device/start failed`
+	if got := entry["MESSAGE"]; got != wantMsg {
+		t.Errorf("journal MESSAGE = %q, want %q", got, wantMsg)
+	}
+	wantFailed := []string{
+		`system: dev-disk-by\x2did-[serial].device`,
+		`system: systemd-fsck@dev-disk-by\x2did-[serial].service`,
+	}
+	if !slices.Equal(p.Summary.FailedUnits, wantFailed) {
+		t.Errorf("Summary.FailedUnits = %q, want %q", p.Summary.FailedUnits, wantFailed)
+	}
+	wantBoot := "/dev/disk/by-id/[serial]: I/O error on '/dev/disk/by-id/[serial]' (/dev/disk/by-id/[serial]).\n" +
+		"/dev/serial/by-id/[serial] /dev/disk/by-id/[serial]: offline\n" +
+		`/dev/disk/by-id/[serial] /dev/disk/by-id/[serial] {"unit":"dev-disk-by\\x2did-[serial].device"}`
+	if got := p.Extras["bootErrors"]; got != wantBoot {
+		t.Errorf("bootErrors = %q, want %q", got, wantBoot)
+	}
+	if got := p.Extras["previousBoot"]; got != unchanged {
+		t.Errorf("previousBoot = %q, want %q", got, unchanged)
+	}
+	out := string(p.JSON)
+	for _, secret := range []string{"S4EXAMPLE0001", "S3EXAMPLE02", "0x5000000000000001", "0025385c11000001", "A50285BI", "0123456789ABCDEF", "192.0.2.10", "02:00:5e:10:20:30"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("payload still contains %q", secret)
+		}
+	}
+	if len(p.Removed) != 2 || p.Removed["identifying metric"] != 1 || p.Removed["hardware serial"] != 18 {
+		t.Errorf("Removed = %v, want identifying metric: 1, hardware serial: 18", p.Removed)
+	}
+}
