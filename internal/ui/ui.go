@@ -409,6 +409,14 @@ func group(title string) *adw.PreferencesGroup {
 	return g
 }
 
+// newActionRow is a row that shows its title and subtitle exactly as given. Adwaita reads
+// both as Pango markup by default, so a report title with "&" or "<" would show as blank.
+func newActionRow() *adw.ActionRow {
+	r := adw.NewActionRow()
+	r.SetUseMarkup(false)
+	return r
+}
+
 func pill(label string, cb func()) *gtk.Button {
 	b := gtk.NewButtonWithLabel(label)
 	b.AddCssClass("pill")

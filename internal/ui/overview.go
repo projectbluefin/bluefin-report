@@ -73,7 +73,7 @@ func (u *ui) buildOverview() *adw.NavigationPage {
 	// Secondary tasks: rows that say who each one is for, so Update isn't picked by someone it will refuse.
 	existing := group(i18n.G("Already Reported?"))
 	navRow := func(title, sub, icon, suffix string, cb func()) *adw.ActionRow {
-		r := adw.NewActionRow()
+		r := newActionRow()
 		r.SetTitle(title)
 		r.SetSubtitle(sub)
 		r.SetActivatable(true)
@@ -107,7 +107,7 @@ func (u *ui) buildOverview() *adw.NavigationPage {
 	dg := adw.NewPreferencesGroup() // unfinished reports belong next to the actions that create them
 	dg.SetVisible(false)
 	u.draftsGrp = dg
-	u.draftsRow = adw.NewActionRow()
+	u.draftsRow = newActionRow()
 	u.draftsRow.SetTitle(i18n.G("Unfinished Reports"))
 	u.draftsRow.SetActivatable(true)
 	u.draftsRow.AddPrefix(&gtk.NewImageFromIconName("document-edit-symbolic").Widget)
@@ -125,7 +125,7 @@ func (u *ui) buildOverview() *adw.NavigationPage {
 	// TRANSLATORS: Image, Image ref, Tag and Digest describe the operating system's container image.
 	for i, t := range []string{i18n.G("Name"), i18n.G("Version"), i18n.G("Image"), i18n.G("Kernel"), i18n.G("Architecture"), i18n.G("State"),
 		i18n.G("Image ref"), i18n.G("Tag"), i18n.G("Digest"), i18n.G("CPU"), i18n.G("GPU"), i18n.G("GNOME")} {
-		r := adw.NewActionRow()
+		r := newActionRow()
 		r.SetTitle(t)
 		r.AddCssClass("property")
 		u.sysRows[i] = r
@@ -384,7 +384,7 @@ func emptyState(total uint32, query string) (title, desc string) {
 func (u *ui) syncHealth() {
 	u.health.RemoveAll()
 	add := func(title, sub, icon string) {
-		r := adw.NewActionRow()
+		r := newActionRow()
 		r.SetTitle(title)
 		r.SetSubtitle(sub)
 		r.AddPrefix(&gtk.NewImageFromIconName(icon).Widget)

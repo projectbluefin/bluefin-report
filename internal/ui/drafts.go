@@ -327,7 +327,7 @@ func (u *ui) refreshDrafts() {
 	u.draftsGrp.SetVisible(len(ds) > 0)
 	u.draftList.RemoveAll()
 	for _, s := range ds {
-		r := adw.NewActionRow()
+		r := newActionRow()
 		t := s.Draft.Title
 		if t == "" && s.Stage == publish.Unfinished && s.Draft.Mode == publish.NewIssue {
 			t = i18n.G("Untitled report")
@@ -357,7 +357,7 @@ func (u *ui) refreshDrafts() {
 		u.draftList.Append(&r.Widget)
 	}
 	if err != nil { // the readable drafts are still listed above
-		r := adw.NewActionRow()
+		r := newActionRow()
 		r.SetTitle(i18n.G("Some saved reports couldn't be read"))
 		r.SetSubtitle(err.Error())
 		r.SetSubtitleSelectable(true)

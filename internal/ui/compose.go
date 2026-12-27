@@ -430,7 +430,7 @@ func (u *ui) showReview(vals map[string]string) {
 
 	u.removed.RemoveAll()
 	row := func(t, s string) {
-		r := adw.NewActionRow()
+		r := newActionRow()
 		r.SetTitle(t)
 		r.SetSubtitle(s)
 		u.removed.Append(&r.Widget)
