@@ -27,6 +27,26 @@ func TestFinalIssueBodyByteBoundary(t *testing.T) {
 	}
 }
 
+func TestFinalCommentBodyByteBoundary(t *testing.T) {
+	for _, mode := range []Mode{Confirm, Update} {
+		for _, extra := range []int{0, 1} {
+			d := draft
+			d.ReportID, d.Mode, d.IssueRef, d.Body = "boundary", mode, "3", ""
+			d.Body = strings.Repeat("x", 60*1024-len(commentBody(d, ""))+extra)
+			f := newFake()
+			f.out["api issues"] = "me\n" // the signed-in account opened the issue
+			_, err := Submit(context.Background(), f.exec, t.TempDir(), d)
+			if extra == 0 {
+				if err != nil || f.in("issue comment") != commentBody(d, "https://gist.github.com/abc") {
+					t.Fatalf("mode %d, exact limit: %v", mode, err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "Review") || len(f.calls) != 0 {
+				t.Fatalf("mode %d: oversize must fail before the public gist: %v %v", mode, err, f.calls)
+			}
+		}
+	}
+}
+
 func TestAccountSwitchKeepsUncertainRecovery(t *testing.T) {
 	for _, gist := range []bool{false, true} {
 		f, dir := newFake(), t.TempDir()

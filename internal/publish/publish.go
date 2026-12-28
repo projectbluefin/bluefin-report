@@ -173,6 +173,19 @@ func issueBody(d Draft) string {
 	return body
 }
 
+// commentBody is the exact Confirm/Update comment, including all publisher-added text.
+func commentBody(d Draft, gistURL string) string {
+	body := d.Body
+	if gistURL != "" {
+		body += "\n\nFull report: " + gistURL
+	}
+	kind := "confirm"
+	if d.Mode == Update {
+		kind = "update"
+	}
+	return body + "\n\n<!-- bluefin-report-id: " + d.ReportID + " -->\n<!-- bluefin-report-" + kind + " -->"
+}
+
 func validateDraft(d Draft) error {
 	switch d.Mode {
 	case NewIssue:
@@ -182,6 +195,11 @@ func validateDraft(d Draft) error {
 	case Confirm, Update:
 		if _, err := ParseIssueRef(d.Repo, d.IssueRef); err != nil {
 			return err
+		}
+		// Checked before the public gist is created: GitHub would refuse the comment on every retry.
+		// The gist link is not known yet; it fits in the gap between 60 KiB and GitHub's 65,536 characters.
+		if n := len(commentBody(d, "")); n > 60*1024 {
+			return fmt.Errorf("comment is %d bytes; the limit is %d bytes including report metadata. Return to Review and shorten the report by at least %d bytes; the comment was not posted", n, 60*1024, n-60*1024)
 		}
 	default:
 		return fmt.Errorf("unknown publish mode %d", d.Mode)

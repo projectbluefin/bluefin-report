@@ -315,16 +315,7 @@ func run(ctx context.Context, gh Exec, dir string, s *Saved) (Result, error) {
 			posted = strings.TrimSpace(string(out)) != ""
 		}
 		if !posted {
-			body := d.Body
-			if s.GistURL != "" {
-				body += "\n\nFull report: " + s.GistURL
-			}
-			kind := "confirm"
-			if d.Mode == Update {
-				kind = "update"
-			}
-			body += "\n\n" + marker + "\n<!-- bluefin-report-" + kind + " -->"
-			if _, errb, err := gh(ctx, []byte(body), "issue", "comment", "--repo", d.Repo, "--body-file", "-", "--", n); err != nil {
+			if _, errb, err := gh(ctx, []byte(commentBody(d, s.GistURL)), "issue", "comment", "--repo", d.Repo, "--body-file", "-", "--", n); err != nil {
 				return warn("commenting", err, errb)
 			}
 		}
