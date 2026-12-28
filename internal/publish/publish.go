@@ -296,7 +296,12 @@ func Resume(ctx context.Context, gh Exec, stateDir, reportID string) (Result, er
 	if s.Stage == Published {
 		return Result{IssueURL: s.IssueURL, GistURL: s.GistURL}, nil
 	}
-	if err := validateDraft(s.Draft); err != nil {
+	// At these stages the comment may already be on GitHub, so look for it before refusing its size.
+	if (s.Draft.Mode == Confirm || s.Draft.Mode == Update) && (s.Stage == CommentPending || s.Stage == Uncertain) {
+		if _, err := ParseIssueRef(s.Draft.Repo, s.Draft.IssueRef); err != nil {
+			return Result{}, err
+		}
+	} else if err := validateDraft(s.Draft); err != nil {
 		return Result{}, err
 	}
 	if err := signedIn(ctx, gh); err != nil {
@@ -322,6 +327,11 @@ func Resume(ctx context.Context, gh Exec, stateDir, reportID string) (Result, er
 		}
 		if err := save(stateDir, s); err != nil {
 			return Result{}, err
+		}
+		if s.Stage != Published { // nothing was posted, so the size limit applies again
+			if err := validateDraft(s.Draft); err != nil {
+				return Result{}, err
+			}
 		}
 	}
 	return run(ctx, gh, stateDir, s)

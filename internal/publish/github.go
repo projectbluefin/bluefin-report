@@ -315,6 +315,9 @@ func run(ctx context.Context, gh Exec, dir string, s *Saved) (Result, error) {
 			posted = strings.TrimSpace(string(out)) != ""
 		}
 		if !posted {
+			if err := validateDraft(d); err != nil { // Resume skips this check until it knows nothing was posted
+				return r, err
+			}
 			if _, errb, err := gh(ctx, []byte(commentBody(d, s.GistURL)), "issue", "comment", "--repo", d.Repo, "--body-file", "-", "--", n); err != nil {
 				return warn("commenting", err, errb)
 			}
