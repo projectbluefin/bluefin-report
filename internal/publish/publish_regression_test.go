@@ -208,3 +208,38 @@ func TestNeverUsesArtifacts(t *testing.T) {
 		t.Fatalf("unexpected calls: %v", f.calls)
 	}
 }
+
+// A draft from an older version can hold a comment over today's limit that GitHub already accepted.
+// Resume must look for it first, and refuse the draft only when the comment is not there.
+func TestOversizedCommentResumeLooksForPostedComment(t *testing.T) {
+	for _, stage := range []Stage{CommentPending, Uncertain} {
+		for _, posted := range []bool{true, false} {
+			f, dir := newFake(), t.TempDir()
+			if posted {
+				f.out["api comments"] = "https://github.com/projectbluefin/dakota/issues/3#c1\n"
+			}
+			d := draft
+			d.ReportID, d.Mode, d.IssueRef, d.Body = "oversized-comment", Confirm, "3", strings.Repeat("x", 60*1024)
+			s := &Saved{ReportID: d.ReportID, Stage: stage, Draft: d}
+			if stage == CommentPending {
+				s.IssueURL, s.GistURL = "https://github.com/projectbluefin/dakota/issues/3", "https://gist.github.com/abc"
+			}
+			if err := save(dir, s); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Resume(context.Background(), f.exec, dir, d.ReportID)
+			if posted && err != nil {
+				t.Errorf("stage %v: posted comment not found: %v", stage, err)
+			}
+			if !posted && (err == nil || !strings.Contains(err.Error(), "not posted")) {
+				t.Errorf("stage %v: oversized comment not refused: %v", stage, err)
+			}
+			if f.count("api --paginate") == 0 {
+				t.Errorf("stage %v: refused without looking for the comment: %v", stage, f.calls)
+			}
+			if f.count("issue comment") != 0 || f.count("gist create") != 0 {
+				t.Errorf("stage %v: wrote to GitHub: %v", stage, f.calls)
+			}
+		}
+	}
+}
