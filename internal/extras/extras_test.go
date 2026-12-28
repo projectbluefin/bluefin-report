@@ -99,6 +99,20 @@ func TestCollectOnlyOptedIn(t *testing.T) {
 	}
 }
 
+// Bluefin images update through uupd, so a failed update must show up in the update section.
+func TestUpdateLogReadsUupd(t *testing.T) {
+	calls := stub(t, nil)
+	Collect(context.Background(), []string{"updateLog"})
+	if len(*calls) != 1 {
+		t.Fatalf("want one journalctl call, got %v", *calls)
+	}
+	for _, unit := range []string{"uupd.service", "uupd-manual.service"} {
+		if !strings.Contains((*calls)[0]+" ", " -u "+unit+" ") {
+			t.Errorf("%s is not read: %s", unit, (*calls)[0])
+		}
+	}
+}
+
 // Diagnostic output lands verbatim inside a code fence in a public issue body, so a
 // line of backticks in it must not close the fence, and an opted-in section that
 // printed nothing must still say so instead of rendering an empty block.

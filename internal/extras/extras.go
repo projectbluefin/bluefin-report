@@ -177,7 +177,8 @@ var Sections = []Section{
 	{"previousBoot", i18n.N("Kernel Problems in the Previous Boot"), false, sh("journalctl", "-b", "-1", "-k", "--no-pager", "-o", "short", "--no-hostname",
 		"--case-sensitive=false", "--grep", "panic|oops|bug:|call trace|suspend|hibernate|resume|hung task|lockup").get},
 	{"desktopLog", i18n.N("Desktop Warnings"), false, warnings("200", "_SYSTEMD_UNIT=gdm.service", "+", "_COMM=gnome-shell").get},
-	{"updateLog", i18n.N("Update and Boot Warnings"), false, warnings("250", "-u", "bootc-fetch-apply-updates.service", "-u", "rpm-ostreed.service", "-u", "systemd-boot-update.service").get},
+	// uupd is the updater Bluefin images enable; uupd-manual runs when the user asks for an update.
+	{"updateLog", i18n.N("Update and Boot Warnings"), false, warnings("250", "-u", "uupd.service", "-u", "uupd-manual.service", "-u", "bootc-fetch-apply-updates.service", "-u", "rpm-ostreed.service", "-u", "systemd-boot-update.service").get},
 	{"networkLog", i18n.N("Network Warnings and Device State"), false, join(
 		warnings("250", "-u", "NetworkManager.service"),           // quoted connection names: removed by privacy
 		sh("nmcli", "-t", "-f", "TYPE,STATE", "device", "status"), // no DEVICE/CONNECTION: interface and SSID names identify networks
