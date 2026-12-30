@@ -442,37 +442,45 @@ func (u *ui) signIn() {
 	if u.dryRun {
 		gh = fakeGHStream
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	u.signCancel = cancel
 	u.codeLabel.SetText("…")
 	u.codeURL = "https://github.com/login/device"
 	u.codeDlg.Present(&u.win.Widget)
 	log.Print("ui: signing in to GitHub")
+	u.signCancel = startSignIn(gh, 15*time.Minute, func(code, url string) {
+		log.Printf("ui: sign-in code received (%s)", url)
+		u.codeLabel.SetText(code)
+		u.codeURL = url
+	}, func(err error, cancelled bool) {
+		u.signCancel = nil
+		u.codeDlg.ForceClose()
+		log.Printf("ui: sign-in finished: err=%v", err)
+		if err != nil {
+			if !cancelled {
+				u.showError(i18n.G("Couldn't Sign In"), err.Error())
+			}
+			return
+		}
+		u.toast(i18n.G("Signed in to GitHub"))
+		if u.retry != nil {
+			u.retry()
+		}
+	})
+}
+
+// startSignIn signs in off the main thread and runs onCode and done on it. cancelled reports
+// whether the returned cancel ended the attempt. It is read before the context is released:
+// done runs later, when ctx.Err() is set however the attempt ended.
+func startSignIn(gh publish.StreamExec, timeout time.Duration, onCode func(code, url string), done func(err error, cancelled bool)) context.CancelFunc {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	go func() {
 		defer cancel()
 		err := publish.SignIn(ctx, gh, func(code, url string) {
-			post(func() {
-				log.Printf("ui: sign-in code received (%s)", url)
-				u.codeLabel.SetText(code)
-				u.codeURL = url
-			})
+			post(func() { onCode(code, url) })
 		})
-		post(func() {
-			u.signCancel = nil
-			u.codeDlg.ForceClose()
-			log.Printf("ui: sign-in finished: err=%v", err)
-			if err != nil {
-				if ctx.Err() == nil { // not cancelled by the user
-					u.showError(i18n.G("Couldn't Sign In"), err.Error())
-				}
-				return
-			}
-			u.toast(i18n.G("Signed in to GitHub"))
-			if u.retry != nil {
-				u.retry()
-			}
-		})
+		cancelled := errors.Is(ctx.Err(), context.Canceled)
+		post(func() { done(err, cancelled) })
 	}()
+	return cancel
 }
 
 // ---------- Done ----------
