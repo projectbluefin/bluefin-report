@@ -85,11 +85,13 @@ var (
 	// udev by-id links embed disk and serial device serial numbers and WWNs in both
 	// paths (/dev/disk/by-id/..., /dev/serial/by-id/...) and systemd device unit
 	// names (dev-disk-by\x2did-....device).
-	reByID   = regexp.MustCompile(`\b(?:by-id/|by\\{1,2}x2did-)[^\s"'` + "`" + `()\[\]{}<>,;/]+`)
-	reIPish  = regexp.MustCompile(`[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*`)
-	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
-	reHome   = regexp.MustCompile(`(?:/var)?/home/[^/\s"]+`)
-	reQuoted = regexp.MustCompile(`'[^'\n]*'`)
+	reByID  = regexp.MustCompile(`\b(?:by-id/|by\\{1,2}x2did-)[^\s"'` + "`" + `()\[\]{}<>,;/]+`)
+	reIPish = regexp.MustCompile(`[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*`)
+	reEmail = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	reHome  = regexp.MustCompile(`(?:/var)?/home/[^/\s"]+`)
+	// Greedy to the last quote on the line: a network name may itself contain an apostrophe
+	// ('Dana's Flat'), and NetworkManager does not escape it.
+	reQuoted = regexp.MustCompile(`'[^\n]*'`)
 	reUnit   = regexp.MustCompile(`\.(service|socket|target|mount|automount|swap|timer|path|slice|scope|device)$`)
 )
 

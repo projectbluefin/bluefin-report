@@ -601,6 +601,27 @@ func TestNetworkLogDropsConnectionNames(t *testing.T) {
 	}
 }
 
+// An apostrophe inside a network name must not end the redaction early, and one
+// line's quotes must not swallow the next line.
+func TestNetworkLogDropsNamesWithApostrophes(t *testing.T) {
+	log := "Activation: failed for connection 'Dana's Flat 12 Oak Street' on orca-desk\n" +
+		"device (wlp2s0): link timed out\n" +
+		"Activation: failed for connection 'The Joneses' House'"
+	p, err := Build(sample(), Options{Extras: map[string]string{"networkLog": log}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Activation: failed for connection '[name]' on [hostname]\n" +
+		"device (wlp2s0): link timed out\n" +
+		"Activation: failed for connection '[name]'"
+	if got := p.Extras["networkLog"]; got != want {
+		t.Fatalf("networkLog = %q, want %q", got, want)
+	}
+	if p.Removed["connection name"] != 2 {
+		t.Fatalf("removed %v, want 2 connection names", p.Removed)
+	}
+}
+
 // Extension UUIDs look like addresses but name public extensions; they must stay
 // readable while the reporter's identity is still removed.
 func TestGnomeExtensionsKeepUUIDs(t *testing.T) {
