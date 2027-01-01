@@ -103,6 +103,8 @@ func TestPrivacyLeakGate(t *testing.T) {
 		{name: "mac/wwx-interface", planted: "modem wwx02005E102030 offline", secrets: []string{"02005E102030"}},
 		{name: "mac/bluez-dev-path", planted: "/org/bluez/hci0/dev_02_00_5E_10_20_30/sep1", secrets: []string{"02_00_5E_10_20_30"}},
 		{name: "mac/pipewire-bluez", planted: "bluez_output.02_00_5e_10_20_30.1 failed", secrets: []string{"02_00_5e_10_20_30"}},
+		{name: "mac/after-systemd-escape", planted: `mnt-nas\x2d02:00:5e:10:20:30.mount`, secrets: []string{"02:00:5e:10:20:30"}},
+		{name: "mac/enx-after-systemd-escape", planted: `foo\x2denx02005e102030.service`, secrets: []string{"02005e102030"}},
 
 		// 8. Disk / hardware serial
 		{name: "disk-serial/dev-disk-by-id", planted: "/dev/disk/by-id/nvme-ExampleDisk_1TB_S4SERIAL0001-part1: I/O error", secrets: []string{"S4SERIAL0001"}},

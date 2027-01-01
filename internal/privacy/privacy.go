@@ -81,7 +81,8 @@ var (
 	// Besides the colon form: systemd predictable USB/MAC interface names
 	// (enx02005e102030, wlx..., wwx...) and BlueZ object paths (dev_02_00_5E_10_20_30).
 	// PipeWire audio names use the same underscore form after bluez_card. or bluez_output.
-	reMAC = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|(?:en|wl|ww)x[0-9a-f]{12}|dev(?:_[0-9a-f]{2}){6}|bluez_[a-z_]+\.[0-9a-f]{2}(?:_[0-9a-f]{2}){5})\b`)
+	// A systemd escape also starts a match; see reEscape.
+	reMAC = regexp.MustCompile(`(?:\\x[0-9a-f]{2}|\b)(?i:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|(?:en|wl|ww)x[0-9a-f]{12}|dev(?:_[0-9a-f]{2}){6}|bluez_[a-z_]+\.[0-9a-f]{2}(?:_[0-9a-f]{2}){5})\b`)
 	// udev by-id links embed disk and serial device serial numbers and WWNs in both
 	// paths (/dev/disk/by-id/..., /dev/serial/by-id/...) and systemd device unit
 	// names (dev-disk-by\x2did-....device).
@@ -470,10 +471,11 @@ func ipWord(r rune) bool {
 	return unicode.In(r, unicode.L, unicode.M, unicode.N, unicode.Pc) || r == '\u200c' || r == '\u200d'
 }
 
+// replace rewrites each match to with, keeping a systemd escape the match starts with.
 func (r *redactor) replace(re *regexp.Regexp, s, rule, with string) string {
-	return re.ReplaceAllStringFunc(s, func(string) string {
+	return re.ReplaceAllStringFunc(s, func(tok string) string {
 		r.removed[rule]++
-		return with
+		return reEscape.FindString(tok) + with
 	})
 }
 
