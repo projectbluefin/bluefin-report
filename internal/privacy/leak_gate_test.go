@@ -62,15 +62,18 @@ func TestPrivacyLeakGate(t *testing.T) {
 		{name: "username/plain", planted: "session opened for dana-smith", secrets: []string{"dana-smith", "dana"}},
 		{name: "username/systemd-escaped", planted: `var-home-dana\x2dsmith-vault.mount`, secrets: []string{"dana", "smith"}},
 		{name: "username/unit-plain", planted: "home-dana-smith.mount", secrets: []string{"dana", "smith"}},
+		{name: "username/after-systemd-escape", planted: `mnt-backup\x2ddana\x2dsmith.mount`, secrets: []string{"dana", "smith"}},
 
 		// 2. Hostname
 		{name: "hostname/plain", planted: "login on cedar-ws01 failed", secrets: []string{"cedar-ws01", "cedar"}},
 		{name: "hostname/systemd-escaped", planted: `app-cedar\x2dws01.scope`, secrets: []string{"cedar", "ws01"}},
 		{name: "hostname/unit-prefix", planted: "cedar-ws01-backup.service", secrets: []string{"cedar-ws01"}},
+		{name: "hostname/after-systemd-escape", planted: `mnt-nas\x2dcedar\x2dws01.mount`, secrets: []string{"cedar", "ws01"}},
 
 		// 3. Machine ID
 		{name: "machine-id/hex32", planted: "machine a1b2c3d4e5f60718293a4b5c6d7e8f90 booted", secrets: []string{"a1b2c3d4e5f60718293a4b5c6d7e8f90"}},
 		{name: "machine-id/journal-field", planted: "_MACHINE_ID=a1b2c3d4e5f60718293a4b5c6d7e8f90", secrets: []string{"a1b2c3d4e5f60718293a4b5c6d7e8f90"}},
+		{name: "machine-id/after-systemd-escape", planted: `srv-id\x2da1b2c3d4e5f60718293a4b5c6d7e8f90.mount`, secrets: []string{"a1b2c3d4e5f60718293a4b5c6d7e8f90"}},
 
 		// 4. Boot ID
 		{name: "boot-id/uuid", planted: "boot 11223344-5566-7788-99aa-bbccddeeff00 started", secrets: []string{"11223344-5566-7788-99aa-bbccddeeff00", "bbccddeeff00"}},
@@ -84,6 +87,7 @@ func TestPrivacyLeakGate(t *testing.T) {
 		{name: "ipv4/mapped-ipv6", planted: "client ::ffff:198.51.100.42 closed", secrets: []string{"198.51.100.42"}},
 		{name: "ipv4/mapped-after-label", planted: "node:::ffff:198.51.100.42 closed", secrets: []string{"198.51.100.42"}},
 		{name: "ipv4/unit-instance", planted: "sshd@7-198.51.100.42:22-198.51.100.99:54321.service", secrets: []string{"198.51.100.42", "198.51.100.99"}},
+		{name: "ipv4/after-systemd-escape", planted: `mnt-nas\x2d198.51.100.42.mount`, secrets: []string{"198.51.100.42"}},
 
 		// 6. IPv6
 		{name: "ipv6/full", planted: "route 2001:db8:85a3:1:2:8a2e:370:7334 unreachable", secrets: []string{"2001:db8:85a3", "8a2e:370:7334"}},
