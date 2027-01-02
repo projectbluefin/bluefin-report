@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"os"
@@ -18,6 +19,15 @@ type leakCase struct {
 	networkOnly   bool
 	skipExtEmails bool
 	host          string // "" means cedar-ws01
+}
+
+// journalBytes is how the journal writes a field with non-printable bytes to JSON.
+func journalBytes(s string) []int {
+	out := make([]int, len(s))
+	for i := range len(s) {
+		out[i] = int(s[i])
+	}
+	return out
 }
 
 // TestPrivacyLeakGate plants every identity class in multiple spellings across
@@ -134,7 +144,19 @@ func TestPrivacyLeakGate(t *testing.T) {
 	checkNoLeak := func(t *testing.T, label string, p Payload, secrets []string) {
 		t.Helper()
 		payload := string(p.JSON)
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, p.JSON); err != nil {
+			t.Fatal(err)
+		}
+		compactJSON := compact.String()
 		for _, secret := range secrets {
+			encoded, err := json.Marshal(journalBytes(secret))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(compactJSON, strings.Trim(string(encoded), "[]")) {
+				t.Errorf("%s: JSON payload leaked %q as a byte array", label, secret)
+			}
 			if strings.Contains(payload, secret) {
 				t.Errorf("%s: JSON payload leaked %q", label, secret)
 			}
@@ -191,7 +213,12 @@ func TestPrivacyLeakGate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			colored, err := json.Marshal(map[string]any{"MESSAGE": journalBytes("\x1b[31m" + tc.planted + "\x1b[0m")})
+			if err != nil {
+				t.Fatal(err)
+			}
 			sysMetrics := append(dropped,
+				snapshot.Metric{Name: "io.systemd.Journal.HighPriorityMessage", Object: "colored", Value: colored},
 				metric("io.systemd.Manager.UnitActiveState", tc.planted, "failed"),
 				snapshot.Metric{
 					Name:   "io.systemd.Journal.HighPriorityMessage",

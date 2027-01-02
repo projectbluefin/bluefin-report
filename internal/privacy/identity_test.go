@@ -128,3 +128,38 @@ func TestScrubKeepsSystemdEscapeBeforeIdentity(t *testing.T) {
 		t.Errorf("removed = %v, want 3 usernames, 1 IPv4 address and 2 MAC addresses", r.removed)
 	}
 }
+
+// The journal writes a message with non-printable bytes as an array of byte values.
+func TestReportScrubsJournalByteArrays(t *testing.T) {
+	entry := func(message string) json.RawMessage {
+		b, err := json.Marshal(map[string]any{"MESSAGE": journalBytes(message), "PRIORITY": "2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	r := redactor{removed: map[string]int{}}
+	r.literal("username", "dana")
+	r.literal("hostname", "cedar")
+	diagnostic := entry("\x1b[31mdisk failed\x1b[0m")
+	const numbers = `{"sizes":[256,1.5,-1],"empty":[]}`
+	got := r.report(snapshot.Report{Metrics: []snapshot.Metric{
+		{Name: "io.systemd.Journal.HighPriorityMessage", Value: entry("\x1b[31mda\x1b[38:5:42mna\x1b[0m logged in from 198.51.100.42")},
+		{Name: "io.systemd.Journal.HighPriorityMessage", Value: entry("\x1b[2K\x1b(B\x1b[mdana on ce\x1b(B\x1b[m\x1b[1Ddar")},
+		{Name: "io.systemd.Journal.HighPriorityMessage", Value: diagnostic},
+		{Name: "io.systemd.Example.Numbers", Value: json.RawMessage(numbers)},
+	}}, nil).Metrics
+	for i, want := range []string{
+		`{"MESSAGE":"[username] logged in from [ipv4]","PRIORITY":"2"}`,
+		`{"MESSAGE":"[username] on [hostname]","PRIORITY":"2"}`,
+		string(diagnostic),
+		numbers,
+	} {
+		if string(got[i].Value) != want {
+			t.Errorf("value %d = %s, want %s", i, got[i].Value, want)
+		}
+	}
+	if r.removed["username"] != 2 || r.removed["hostname"] != 1 || r.removed["IPv4 address"] != 1 {
+		t.Errorf("removed = %v, want 2 usernames, 1 hostname and 1 IPv4 address", r.removed)
+	}
+}
