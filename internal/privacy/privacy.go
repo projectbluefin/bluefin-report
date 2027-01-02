@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -97,6 +98,8 @@ var (
 	// systemd escapes characters in unit names as \xNN ("-" is \x2d). The digits are word
 	// characters, so an identity written right after one has no word boundary before it.
 	reEscape = regexp.MustCompile(`^\\x[0-9a-f]{2}`)
+	// Terminal color codes end in a letter, which would hide the word boundary before a name.
+	reColor = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 )
 
 var hostname = os.Hostname
@@ -287,6 +290,12 @@ func (r *redactor) value(v any, network bool) (any, bool) {
 		}
 		return out, changed
 	case []any:
+		if text, ok := journalText(v); ok {
+			if out := r.text(text); out != text {
+				return out, true
+			}
+			return v, false
+		}
 		out := v
 		changed := false
 		for i, value := range v {
@@ -302,6 +311,25 @@ func (r *redactor) value(v any, network bool) (any, bool) {
 	default:
 		return v, false
 	}
+}
+
+// journalText decodes a journal field holding non-printable bytes, such as a message with
+// terminal colors. The journal writes those fields to JSON as an array of byte values
+// (see "json" in journalctl(1)), so an identity inside one is not a string to scrub.
+func journalText(v []any) (string, bool) {
+	b := make([]byte, 0, len(v))
+	for _, e := range v {
+		n, ok := e.(json.Number)
+		if !ok {
+			return "", false
+		}
+		c, err := strconv.ParseUint(n.String(), 10, 8)
+		if err != nil {
+			return "", false
+		}
+		b = append(b, byte(c))
+	}
+	return reColor.ReplaceAllString(string(b), ""), len(b) > 0
 }
 
 // reVirtualIf matches VPN/container/bridge interface names, which reveal network setup.
