@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ type leakCase struct {
 	secrets       []string
 	networkOnly   bool
 	skipExtEmails bool
+	host          string // "" means cedar-ws01
 }
 
 // TestPrivacyLeakGate plants every identity class in multiple spellings across
@@ -28,8 +30,6 @@ func TestPrivacyLeakGate(t *testing.T) {
 		hostname = origHost
 		localIDs = origIDs
 	})
-
-	hostname = func() (string, error) { return "cedar-ws01", nil }
 
 	dir := t.TempDir()
 	machineIDFile := filepath.Join(dir, "machine-id")
@@ -69,6 +69,8 @@ func TestPrivacyLeakGate(t *testing.T) {
 		{name: "hostname/systemd-escaped", planted: `app-cedar\x2dws01.scope`, secrets: []string{"cedar", "ws01"}},
 		{name: "hostname/unit-prefix", planted: "cedar-ws01-backup.service", secrets: []string{"cedar-ws01"}},
 		{name: "hostname/after-systemd-escape", planted: `mnt-nas\x2dcedar\x2dws01.mount`, secrets: []string{"cedar", "ws01"}},
+		{name: "hostname/full-name", host: "maple-ws02.example.com", planted: "login on maple-ws02.example.com failed", secrets: []string{"maple", "ws02", "example.com"}},
+		{name: "hostname/first-label-of-full-name", host: "maple-ws02.example.com", planted: `name conflict on maple-ws02, app-maple\x2dws02.scope`, secrets: []string{"maple", "ws02"}},
 
 		// 3. Machine ID
 		{name: "machine-id/hex32", planted: "machine a1b2c3d4e5f60718293a4b5c6d7e8f90 booted", secrets: []string{"a1b2c3d4e5f60718293a4b5c6d7e8f90"}},
@@ -161,8 +163,10 @@ func TestPrivacyLeakGate(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			host := cmp.Or(tc.host, "cedar-ws01")
+			hostname = func() (string, error) { return host, nil }
 			dropped := []snapshot.Metric{
-				metric("io.systemd.Basic.Hostname", "", "cedar-ws01"),
+				metric("io.systemd.Basic.Hostname", "", host),
 				metric("io.systemd.Basic.MachineID", "", "a1b2c3d4e5f60718293a4b5c6d7e8f90"),
 				metric("io.systemd.Basic.BootID", "", "11223344-5566-7788-99aa-bbccddeeff00"),
 				metric("io.systemd.Basic.MachineInfo.LOCATION", "", "SecretRoom42"),

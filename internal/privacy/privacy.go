@@ -136,6 +136,12 @@ func Build(s snapshot.Snapshot, opt Options) (Payload, error) {
 			}
 		}
 	}
+	// A full name ("orca.example.com") also appears in logs as its first label alone.
+	for _, h := range slices.Clone(hosts) {
+		if short, _, ok := strings.Cut(h, "."); ok {
+			hosts = append(hosts, short)
+		}
+	}
 	// Longest first, so "orca" never leaves the "-desk" of "orca-desk" behind.
 	slices.SortFunc(hosts, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
 	for _, h := range slices.Compact(hosts) {
